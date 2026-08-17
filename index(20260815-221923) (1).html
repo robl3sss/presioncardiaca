@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Encendido mediante pulsaciones cardíacas</title>
+  <style>
+    :root{
+      --bg:#050a10;
+      --bg2:#08111a;
+      --panel:#0b1620;
+      --panel2:#0f1d29;
+      --panel3:#0b141d;
+      --line:rgba(255,255,255,.08);
+      --soft:rgba(255,255,255,.05);
+      --text:#eff7fb;
+      --muted:#90a6b8;
+      --cyan:#64d9ff;
+      --cyan2:#34a8ff;
+      --blue:#2a7df5;
+      --green:#58e59e;
+      --red:#ff4e65;
+      --amber:#ffb156;
+      --shadow:0 18px 45px rgba(0,0,0,.38);
+      --radius:24px;
+      --mono:"SFMono-Regular",Consolas,Menlo,monospace;
+      --sans:Inter,Segoe UI,Roboto,Arial,sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:
+        radial-gradient(circle at top right, rgba(58,149,255,.13), transparent 24%),
+        radial-gradient(circle at 10% 10%, rgba(100,217,255,.10), transparent 22%),
+        linear-gradient(180deg,#03070c 0%, #081019 45%, #060a10 100%);
+      color:var(--text);
+      font-family:var(--sans);
+      overflow-x:hidden;
+    }
+    body::before{
+      content:"";
+      position:fixed; inset:0;
+      background:
+        linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+      background-size:42px 42px;
+      opacity:.16;
+      pointer-events:none;
+      mask-image:radial-gradient(circle at 50% 25%, #000 40%, transparent 85%);
+    }
+    .app{
+      max-width:1580px;
+      margin:0 auto;
+      padding:24px;
+      display:grid;
+      gap:18px;
+    }
+    .hero{
+      display:grid;
+      grid-template-columns: minmax(0,1.4fr) minmax(350px,.9fr);
+      gap:18px;
+      align-items:stretch;
+    }
+    .hero-card, .panel, .controls, .math, .result-card{
+      background:linear-gradient(180deg, rgba(15,29,41,.95), rgba(9,16,24,.96));
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      position:relative;
+      overflow:hidden;
+    }
+    .hero-card::before, .panel::before, .controls::before, .math::before, .result-card::before{
+      content:"";
+      position:absolute; inset:0;
+      background:linear-gradient(180deg, rgba(255,255,255,.035), transparent 24%);
+      pointer-events:none;
+    }
+    .scene-head{
+      padding:20px 22px 8px;
+      display:flex;
+      justify-content:space-between;
+      gap:18px;
+      align-items:flex-start;
+      border-bottom:1px solid var(--soft);
+      position:relative; z-index:2;
+    }
+    .eyebrow{
+      font-size:.72rem;
+      letter-spacing:.24em;
+      text-transform:uppercase;
+      color:var(--cyan);
+      font-weight:800;
+      margin-bottom:8px;
+    }
+    h1{
+      margin:0;
+      font-size:clamp(1.5rem,2.1vw,2.4rem);
+      line-height:1.05;
+      letter-spacing:-.03em;
+    }
+    .subtitle{
+      margin:10px 0 0;
+      color:var(--muted);
+      max-width:66ch;
+      font-size:.98rem;
+    }
+    .hero-meta{
+      display:grid;
+      grid-template-columns:repeat(2,minmax(130px,1fr));
+      gap:10px;
+      min-width:min(360px,42vw);
+    }
+    .metric{
+      background:rgba(255,255,255,.03);
+      border:1px solid rgba(255,255,255,.055);
+      border-radius:18px;
+      padding:12px 14px;
+      min-height:84px;
+    }
+    .metric small,.telemetry-card small,.stat small,.result-mini small,.math-step small,.panel small{
+      display:block;
+      color:#7f96a8;
+      text-transform:uppercase;
+      letter-spacing:.16em;
+      font-size:.64rem;
+      font-weight:800;
+      margin-bottom:8px;
+    }
+    .metric strong,.telemetry-card strong,.stat strong,.result-mini strong,.math-step strong{
+      display:block;
+      font-family:var(--mono);
+      font-weight:800;
+      line-height:1;
+    }
+    .metric strong{font-size:1.6rem}
+    .metric span{font-size:.88rem;color:var(--muted)}
+    .scene-shell{padding:10px 16px 16px; position:relative}
+    .scene-wrap{
+      position:relative;
+      border-radius:22px;
+      overflow:hidden;
+      min-height:700px;
+      border:1px solid rgba(255,255,255,.05);
+      background:
+        radial-gradient(circle at 70% 8%, rgba(110,222,255,.09), transparent 30%),
+        radial-gradient(circle at 22% 18%, rgba(255,85,110,.06), transparent 18%),
+        linear-gradient(180deg, #08121b 0%, #050b11 54%, #03070b 100%);
+    }
+    #webgl{
+      position:absolute; inset:0;
+      width:100%; height:100%;
+      display:block;
+    }
+    .scene-overlay{
+      position:absolute; inset:0; pointer-events:none;
+      display:grid;
+      grid-template-columns:1fr auto;
+      grid-template-rows:auto 1fr auto;
+      padding:18px;
+      gap:12px;
+    }
+    .telemetry-strip{
+      grid-column:1 / 2;
+      display:grid;
+      grid-template-columns:repeat(5,minmax(110px,1fr));
+      gap:10px;
+      align-self:start;
+      max-width:780px;
+      pointer-events:auto;
+    }
+    .telemetry-card{
+      padding:12px;
+      background:rgba(3,8,13,.58);
+      backdrop-filter:blur(14px);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:16px;
+      min-height:76px;
+    }
+    .telemetry-card strong{font-size:1.22rem}
+    .stage-panel{
+      justify-self:end;
+      align-self:start;
+      width:min(330px,100%);
+      background:rgba(4,9,14,.66);
+      backdrop-filter:blur(14px);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:18px;
+      padding:14px 16px;
+      pointer-events:auto;
+    }
+    .stage-row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+    .live-pill{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:7px 10px;
+      border-radius:999px;
+      font:800 .68rem/1 var(--mono);
+      border:1px solid rgba(255,255,255,.07);
+      color:#a1b2c2;
+      background:rgba(255,255,255,.025);
+    }
+    .live-pill::before{
+      content:"";
+      width:8px; height:8px; border-radius:50%;
+      background:#6b7d8b;
+      box-shadow:0 0 0 0 rgba(88,229,158,0);
+      transition:.25s ease;
+    }
+    .live-pill.live::before{background:var(--green);box-shadow:0 0 14px rgba(88,229,158,.7)}.live-pill.ready::before{background:var(--green);box-shadow:0 0 10px rgba(88,229,158,.45)}.live-pill.stable::before{background:var(--cyan);box-shadow:0 0 10px rgba(100,217,255,.36)}
+    .boot-list{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+    .boot-item{
+      display:flex;justify-content:space-between;gap:10px;align-items:center;
+      padding:9px 10px;
+      border-radius:12px;
+      background:rgba(255,255,255,.022);
+      border:1px solid rgba(255,255,255,.04);
+      color:#a8bac9;font-size:.86rem;
+    }
+    .boot-item.active{border-color:rgba(100,217,255,.22);color:#eaf7ff;background:rgba(100,217,255,.07)}
+    .boot-item.done{border-color:rgba(88,229,158,.13);color:#cbe7d7;background:rgba(88,229,158,.035)}.boot-item.done .dot{background:var(--green); box-shadow:0 0 12px rgba(88,229,158,.45)}.boot-item.done.active{border-color:rgba(88,229,158,.28);background:rgba(88,229,158,.07);color:#effff6}
+    .dot{width:9px;height:9px;border-radius:50%;background:#4d6171;flex:0 0 auto}
+    .progress-dock{
+      grid-column:1/-1;
+      align-self:end;
+      display:grid;
+      grid-template-columns:1.2fr .9fr;
+      gap:14px;
+      pointer-events:auto;
+    }
+    .process-track,.status-box{
+      background:rgba(3,9,14,.62);
+      backdrop-filter:blur(14px);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:18px;
+      padding:14px 16px;
+    }
+    .steps{
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      gap:12px;
+      margin-top:12px;
+    }
+    .step{
+      position:relative;
+      padding-top:22px;
+      color:#8ea6ba;
+      font-size:.82rem;
+    }
+    .step::before{
+      content:"";
+      position:absolute; top:0; left:0;
+      width:100%; height:4px;
+      border-radius:999px;
+      background:rgba(255,255,255,.06);
+    }
+    .step.active::before,.step.done::before{background:linear-gradient(90deg,var(--cyan),var(--blue))}
+    .step.done{color:#d9eef9}
+    .bar-track{
+      height:10px; border-radius:999px; overflow:hidden;
+      background:rgba(255,255,255,.06);
+      margin-top:10px;
+    }
+    .bar-fill{
+      height:100%; width:0%;
+      background:linear-gradient(90deg,var(--cyan),var(--blue),var(--green));
+      border-radius:999px;
+      transition:width .25s linear;
+      box-shadow:0 0 20px rgba(100,217,255,.22);
+    }
+    .status-box{
+      display:grid;
+      gap:10px;
+      align-content:center;
+    }
+    .status-line{display:flex;justify-content:space-between;gap:12px;color:#a8bac9;font-size:.88rem}
+    .status-line b{color:#f3fbff}
+
+    .sidebar{display:grid;gap:18px}
+    .panel{padding:18px}
+    .panel-title{
+      display:flex;justify-content:space-between;align-items:center;gap:12px;
+      margin-bottom:12px;
+    }
+    .panel-title h2,.controls h2,.math h2,.result-card h2{margin:0;font-size:1.07rem}
+    .heart-panel{padding-bottom:14px}
+    .heartbox{
+      position:relative;
+      min-height:360px;
+      display:grid; place-items:center;
+      border-radius:22px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.05);
+      background:
+        radial-gradient(circle at 50% 40%, rgba(255,76,102,.08), transparent 36%),
+        linear-gradient(180deg,#0a131c,#060b11);
+    }
+    .reticle, .reticle::before, .reticle::after{
+      position:absolute; border-radius:50%;
+    }
+    .reticle{width:340px;height:340px;border:1px solid rgba(131,170,198,.14)}
+    .reticle::before,.reticle::after{content:"";inset:28px;border:1px dashed rgba(100,217,255,.11)}
+    .reticle::after{inset:64px;border-style:solid;border-color:rgba(255,255,255,.05)}
+    .heart-canvas{
+      position:relative; z-index:2;
+      width:min(310px,82%);
+      height:255px;
+      display:block;
+      transform:translateY(-14px);
+      filter:drop-shadow(0 25px 30px rgba(82,6,17,.34));
+    }
+    .heart-telemetry{
+      position:absolute; left:14px; right:14px; bottom:14px;
+      display:grid; grid-template-columns:repeat(3,1fr); gap:8px; z-index:3;
+    }
+    .stat{
+      padding:10px 12px;
+      border-radius:16px;
+      background:rgba(3,8,12,.62);
+      border:1px solid rgba(255,255,255,.05);
+    }
+    .stat strong{font-size:1rem}
+    .ecg-wrap{
+      margin-top:14px;
+      border:1px solid rgba(255,255,255,.05);
+      border-radius:18px;
+      overflow:hidden;
+      background:#04090e;
+    }
+    .ecg-head{
+      display:flex;justify-content:space-between;align-items:center;
+      padding:10px 12px;
+      color:#9eb6c7;
+      font:800 .73rem/1 var(--mono);
+      border-bottom:1px solid rgba(255,255,255,.05);
+    }
+    #ecg{display:block;width:100%;height:210px}
+    .telemetry-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+    .telemetry-mini{
+      padding:12px;border-radius:16px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.05)
+    }
+    .telemetry-mini strong{font-size:1.18rem;font-family:var(--mono)}
+
+    .lower{
+      display:grid;
+      grid-template-columns:1.05fr .95fr .9fr;
+      gap:18px;
+      align-items:start;
+    }
+    .controls,.math,.result-card{padding:18px}
+    .control-grid{
+      display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:12px;
+    }
+    .field{display:grid;gap:8px}
+    label{color:#bdd0dd;font-weight:700;font-size:.9rem}
+    .field-row{display:flex;gap:10px;align-items:center}
+    input[type="number"], input[type="range"]{
+      width:100%;
+    }
+    input[type="number"]{
+      appearance:none;
+      background:#07111a;
+      color:#eff7fb;
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:14px;
+      padding:12px 14px;
+      font:800 1rem/1 var(--mono);
+      min-width:0;
+    }
+    input[type="range"]{
+      -webkit-appearance:none;
+      height:10px; border-radius:999px;
+      background:linear-gradient(90deg,#12354e,#2b9ae3);
+      outline:none;
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      -webkit-appearance:none;
+      width:22px;height:22px;border-radius:50%;background:#eefbff;border:3px solid #58d5ff;
+      box-shadow:0 0 0 5px rgba(88,213,255,.16);
+      cursor:pointer;
+    }
+    .range-values{display:flex;justify-content:space-between;color:#8297aa;font-size:.78rem;font-weight:700}
+    .speed-row,.action-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+    button{
+      border:none;
+      color:var(--text);
+      background:#0c1721;
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:14px;
+      padding:12px 16px;
+      font-weight:800;
+      letter-spacing:.02em;
+      cursor:pointer;
+      transition:transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    button:hover{transform:translateY(-1px);border-color:rgba(100,217,255,.28);background:#0f1e2b}
+    button:active{transform:translateY(0)}
+    button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+    button[disabled]{opacity:.44;cursor:not-allowed;transform:none}
+    .primary{background:linear-gradient(180deg,#1a6ecf,#1551a1);border-color:rgba(100,217,255,.36)}
+    .good{background:linear-gradient(180deg,#126843,#0d4e33);border-color:rgba(88,229,158,.28)}
+    .warn{background:linear-gradient(180deg,#6f2b35,#591e29);border-color:rgba(255,78,101,.24)}
+    .speed.active{background:linear-gradient(180deg,#0d3652,#114975);border-color:rgba(100,217,255,.35);box-shadow:0 0 16px rgba(100,217,255,.18)}
+    .camera-tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .hint{margin-top:12px;color:#8399ab;font-size:.85rem;line-height:1.45}
+
+    .math-steps{display:grid;gap:12px;margin-top:14px}
+    .math-step{
+      padding:14px 16px;
+      border-radius:18px;
+      background:rgba(255,255,255,.025);
+      border:1px solid rgba(255,255,255,.05);
+    }
+    .formula{
+      font-family:var(--mono);
+      font-size:1.15rem;
+      color:#edf7ff;
+      line-height:1.5;
+    }
+    .formula .accent{color:var(--cyan)}
+    .formula .accent2{color:var(--green)}
+    .result-card{
+      display:grid;
+      gap:14px;
+      align-content:start;
+    }
+    .big-result{
+      padding:20px;
+      border-radius:22px;
+      background:
+        radial-gradient(circle at top right, rgba(88,229,158,.12), transparent 40%),
+        linear-gradient(180deg, rgba(10,22,17,.95), rgba(9,18,14,.96));
+      border:1px solid rgba(88,229,158,.16);
+    }
+    .big-result h3{margin:0;color:#c4e9d5;font-size:.8rem;letter-spacing:.22em;text-transform:uppercase}
+    .big-result strong{display:block;margin-top:10px;font-size:clamp(2.25rem,4vw,3.4rem);font-family:var(--mono);line-height:1;color:#f1fff7}
+    .big-result p{margin:10px 0 0;color:#9fb3c2}
+    .result-minis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .result-mini{
+      padding:12px;border-radius:16px;background:rgba(255,255,255,.026);border:1px solid rgba(255,255,255,.05)
+    }
+    .result-mini strong{font-size:1.12rem}
+    .footer-note{color:#89a0b3;font-size:.88rem;line-height:1.45}
+
+    .sr-only{
+      position:absolute !important;
+      width:1px;height:1px;padding:0;margin:-1px;
+      overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
+    }
+
+
+    /* Scene-first balance: overlays stay readable without overpowering 3D */
+    .telemetry-card,.stage-panel,.process-track,.status-box{background:rgba(4,10,16,.48)}
+    .telemetry-card{min-height:68px;padding:10px 11px}
+    .telemetry-card strong{font-size:1.08rem}
+    .stage-panel{width:min(300px,100%)}
+
+    @media (max-width: 1200px){
+      .hero{grid-template-columns:1fr}
+      .lower{grid-template-columns:1fr 1fr}
+      .scene-wrap{min-height:640px}
+    }
+    @media (max-width: 900px){
+      .app{padding:14px}
+      .scene-head{grid-template-columns:1fr;display:grid}
+      .hero-meta{min-width:0;grid-template-columns:repeat(2,1fr)}
+      .telemetry-strip{grid-template-columns:repeat(2,1fr);max-width:none}
+      .progress-dock{grid-template-columns:1fr}
+      .lower{grid-template-columns:1fr}
+      .control-grid{grid-template-columns:1fr}
+      .scene-wrap{min-height:560px}
+    }
+    @media (max-width: 600px){
+      .hero-meta{grid-template-columns:1fr}
+      .telemetry-strip{grid-template-columns:1fr 1fr}
+      .steps{grid-template-columns:1fr 1fr}
+      .heart-telemetry,.result-minis,.telemetry-grid{grid-template-columns:1fr}
+      .scene-wrap{min-height:500px}
+      .progress-dock{padding-bottom:4px}
+      .stage-panel{width:100%}
+    }
+    @media (prefers-reduced-motion: reduce){
+      *,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="hero">
+      <div class="hero-card">
+        <div class="scene-head">
+          <div>
+            <div class="eyebrow">Simulación · ECG · Sistema · Medición</div>
+            <h1>Encendido mediante pulsaciones cardíacas</h1>
+            <p class="subtitle">Visualización biométrica y estación de trabajo en 3D. El tiempo de encendido se estima utilizando los latidos del corazón como referencia temporal experimental.</p>
+          </div>
+          <div class="hero-meta" aria-label="Resumen de la simulación">
+            <div class="metric"><small>Tiempo estimado</small><strong id="heroTime">19.17 s</strong><span>Basado en latidos objetivo</span></div>
+            <div class="metric"><small>Estado del sistema</small><strong id="heroState">EN ESPERA</strong><span id="heroSub">Sin experimento activo</span></div>
+            <div class="metric"><small>Pulsaciones objetivo</small><strong id="heroBeats">23</strong><span>Latidos requeridos</span></div>
+            <div class="metric"><small>Velocidad visual</small><strong id="heroSpeed">1×</strong><span>No altera la matemática</span></div>
+          </div>
+        </div>
+        <div class="scene-shell">
+          <div class="scene-wrap" id="sceneWrap">
+            <canvas id="webgl" aria-label="Escena 3D principal del experimento"></canvas>
+            <div class="scene-overlay">
+              <div class="telemetry-strip" aria-label="Telemetría principal">
+                <div class="telemetry-card"><small>BPM</small><strong id="teleBpm">72</strong></div>
+                <div class="telemetry-card"><small>Latidos</small><strong id="teleBeat">0 / 23</strong></div>
+                <div class="telemetry-card"><small>Tiempo</small><strong id="teleTime">0.00 s</strong></div>
+                <div class="telemetry-card"><small>Seg / latido</small><strong id="teleSpb">0.8333</strong></div>
+                <div class="telemetry-card"><small>Boot</small><strong id="teleBoot">0 %</strong></div>
+              </div>
+              <div class="stage-panel" aria-live="polite">
+                <div class="stage-row">
+                  <div>
+                    <small>Proceso de arranque</small>
+                    <div style="font-size:1rem;font-weight:800;margin-top:4px" id="bootStageTitle">Sistema en espera</div>
+                  </div>
+                  <div class="live-pill" id="livePill">LIVE</div>
+                </div>
+                <ul class="boot-list" id="bootList"></ul>
+              </div>
+              <div class="progress-dock">
+                <div class="process-track">
+                  <small>Secuencia experimental</small>
+                  <div class="bar-track"><div class="bar-fill" id="progressBar"></div></div>
+                  <div class="steps" id="stepStrip"></div>
+                </div>
+                <div class="status-box">
+                  <small>Estado de la estación</small>
+                  <div class="status-line"><span>Monitor</span><b id="statMonitor">APAGADO</b></div>
+                  <div class="status-line"><span>Sensor</span><b id="statSensor">LISTO</b></div>
+                  <div class="status-line"><span>ECG</span><b id="statEcg">EN ESPERA</b></div>
+                  <div class="status-line"><span>Resultado</span><b id="statResult">PENDIENTE</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="sidebar">
+        <section class="panel heart-panel">
+          <div class="panel-title">
+            <div>
+              <small>Monitor biométrico</small>
+              <h2>Corazón anatómico y ECG</h2>
+            </div>
+            <div class="live-pill" id="bioLive">LIVE</div>
+          </div>
+          <div class="heartbox">
+            <div class="reticle"></div>
+            <canvas class="heart-canvas" id="heart3d" width="620" height="570" role="img" aria-label="Corazón humano anatómico estilizado en 3D"></canvas>
+            <div class="heart-telemetry">
+              <div class="stat"><small>BPM</small><strong id="bioBpm">72</strong></div>
+              <div class="stat"><small>Latido</small><strong id="bioBeat">0 / 23</strong></div>
+              <div class="stat"><small>Tiempo/latido</small><strong id="bioSpb">0.8333 s</strong></div>
+            </div>
+          </div>
+          <div class="ecg-wrap">
+            <div class="ecg-head"><span>ECG · LIVE</span><span id="ecgCaption">ESPERA</span></div>
+            <canvas id="ecg" width="600" height="210" aria-label="Electrocardiograma"></canvas>
+          </div>
+          <div class="telemetry-grid">
+            <div class="telemetry-mini"><small>Latidos registrados</small><strong id="miniCurrentBeat">0</strong></div>
+            <div class="telemetry-mini"><small>Objetivo</small><strong id="miniTargetBeat">23</strong></div>
+            <div class="telemetry-mini"><small>Estado cardiaco</small><strong id="miniHeartState">Reposo</strong></div>
+            <div class="telemetry-mini"><small>Señal</small><strong id="miniSignal">Inactiva</strong></div>
+          </div>
+        </section>
+      </aside>
+    </section>
+
+    <section class="lower">
+      <section class="controls">
+        <small>Panel de control</small>
+        <h2>Control experimental</h2>
+        <div class="control-grid">
+          <div class="field">
+            <label for="bpmRange">Frecuencia cardíaca</label>
+            <div class="field-row">
+              <input id="bpmRange" type="range" min="40" max="180" value="72" />
+              <input id="bpmInput" type="number" min="40" max="180" value="72" inputmode="numeric" />
+            </div>
+            <div class="range-values"><span>40 BPM</span><span>180 BPM</span></div>
+          </div>
+          <div class="field">
+            <label for="beatsInput">Pulsaciones objetivo</label>
+            <div class="field-row">
+              <input id="beatsInput" type="number" min="20" max="30" value="23" inputmode="numeric" />
+            </div>
+            <div class="range-values"><span>Mín. 20</span><span>Máx. 30</span></div>
+          </div>
+        </div>
+        <div class="field" style="margin-top:14px">
+          <label>Velocidad de reproducción visual</label>
+          <div class="speed-row">
+            <button class="speed" data-speed="0.5">0.5×</button>
+            <button class="speed active" data-speed="1">1×</button>
+            <button class="speed" data-speed="1.5">1.5×</button>
+            <button class="speed" data-speed="2">2×</button>
+          </div>
+        </div>
+        <div class="field" style="margin-top:14px">
+          <label>Acciones</label>
+          <div class="action-row">
+            <button id="startBtn" class="primary">Iniciar experimento</button>
+            <button id="pauseBtn">Pausar</button>
+            <button id="resumeBtn" class="good">Continuar</button>
+            <button id="resetBtn" class="warn">Reiniciar</button>
+            <button id="sampleBtn">Datos de ejemplo</button>
+          </div>
+        </div>
+        <div class="camera-tools">
+          <button id="resetViewBtn">Restablecer vista</button>
+        </div>
+        <p class="hint">Usa el mouse o el dedo para arrastrar la cámara de forma controlada. La velocidad visual modifica únicamente la duración de la animación, no el resultado matemático.</p>
+      </section>
+
+      <section class="math">
+        <small>Procedimiento matemático</small>
+        <h2>Cálculo experimental</h2>
+        <div class="math-steps">
+          <div class="math-step">
+            <small>Paso 01 · Conversión temporal</small>
+            <div class="formula">
+              <span class="accent">60 s</span> / <span id="mathBpm">72 BPM</span> = <span id="mathSpb" class="accent2">0.8333 s / pulsación</span>
+            </div>
+          </div>
+          <div class="math-step">
+            <small>Paso 02 · Tiempo estimado</small>
+            <div class="formula">
+              <span id="mathBeats">23</span> × <span id="mathSpb2">0.8333</span> = <span id="mathTotal" class="accent2">19.17 s</span>
+            </div>
+          </div>
+          <div class="math-step">
+            <small>Fundamento</small>
+            <div style="color:#d6e6f1;line-height:1.55">Se toma cada pulsación como unidad temporal. El total se obtiene multiplicando la cantidad de pulsaciones registradas por los segundos equivalentes a una pulsación.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="result-card">
+        <small>Resultado final</small>
+        <h2>Síntesis experimental</h2>
+        <div class="big-result">
+          <h3 id="resultTitle">Medición en espera</h3>
+          <strong id="resultTime">19.17 s</strong>
+          <p id="resultDesc">Resultado experimental estimado del tiempo de encendido.</p>
+        </div>
+        <div class="result-minis">
+          <div class="result-mini"><small>BPM</small><strong id="resultBpm">72</strong></div>
+          <div class="result-mini"><small>Pulsaciones</small><strong id="resultBeats">23</strong></div>
+          <div class="result-mini"><small>Seg / pulsación</small><strong id="resultSpb">0.8333</strong></div>
+          <div class="result-mini"><small>Estado</small><strong id="resultState">Pendiente</strong></div>
+        </div>
+        <p class="footer-note" id="resultNote">El valor mostrado es una estimación experimental basada en la frecuencia cardíaca y el número de pulsaciones objetivo.</p>
+      </section>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (() => {
+      const STAGES = [
+        { key:'idle', title:'Sistema en espera', short:'Espera', progress:0 },
+        { key:'power', title:'Power signal', short:'Power', progress:4 },
+        { key:'post', title:'POST · diagnóstico base', short:'POST', progress:18 },
+        { key:'uefi', title:'UEFI / BIOS · enumeración', short:'UEFI', progress:38 },
+        { key:'kernel', title:'Kernel · carga principal', short:'Kernel', progress:58 },
+        { key:'services', title:'Servicios · inicialización', short:'Services', progress:78 },
+        { key:'desktop', title:'Desktop ready', short:'Desktop', progress:96 },
+        { key:'complete', title:'Sistema listo', short:'Complete', progress:100 },
+      ];
+      const PROCESS_STEPS = [
+        { label:'Preparación', until:0.05 },
+        { label:'Pulsaciones', until:0.38 },
+        { label:'Arranque', until:0.82 },
+        { label:'Resultado', until:1.0 },
+      ];
+
+      const state = {
+        bpm:72,
+        targetBeats:23,
+        secondsPerBeat:60/72,
+        totalTime:(60/72)*23,
+        currentBeat:0,
+        elapsed:0,
+        progress:0,
+        playbackSpeed:1,
+        running:false,
+        paused:false,
+        completed:false,
+        heartbeatPulse:0,
+        heartPulseTime:-1,
+        nextBeatAt:60/72,
+        beatFlash:0,
+        signalPulse:0,
+        bootStage:'idle',
+        lastTimestamp:0,
+        signalParticles:[],
+        breathing:0,
+      };
+
+      const els = {
+        bpmRange: document.getElementById('bpmRange'),
+        bpmInput: document.getElementById('bpmInput'),
+        beatsInput: document.getElementById('beatsInput'),
+        speedBtns: [...document.querySelectorAll('.speed')],
+        startBtn: document.getElementById('startBtn'),
+        pauseBtn: document.getElementById('pauseBtn'),
+        resumeBtn: document.getElementById('resumeBtn'),
+        resetBtn: document.getElementById('resetBtn'),
+        sampleBtn: document.getElementById('sampleBtn'),
+        resetViewBtn: document.getElementById('resetViewBtn'),
+        livePill: document.getElementById('livePill'),
+        bioLive: document.getElementById('bioLive'),
+        heartCanvas: document.getElementById('heart3d'),
+        ecg: document.getElementById('ecg'),
+        bootList: document.getElementById('bootList'),
+        stepStrip: document.getElementById('stepStrip'),
+        progressBar: document.getElementById('progressBar'),
+        bootStageTitle: document.getElementById('bootStageTitle'),
+        ecgCaption: document.getElementById('ecgCaption'),
+        sceneWrap: document.getElementById('sceneWrap'),
+      };
+
+      const bindText = id => document.getElementById(id);
+      const ui = {
+        heroTime:bindText('heroTime'), heroState:bindText('heroState'), heroSub:bindText('heroSub'), heroBeats:bindText('heroBeats'), heroSpeed:bindText('heroSpeed'),
+        teleBpm:bindText('teleBpm'), teleBeat:bindText('teleBeat'), teleTime:bindText('teleTime'), teleSpb:bindText('teleSpb'), teleBoot:bindText('teleBoot'),
+        statMonitor:bindText('statMonitor'), statSensor:bindText('statSensor'), statEcg:bindText('statEcg'), statResult:bindText('statResult'),
+        bioBpm:bindText('bioBpm'), bioBeat:bindText('bioBeat'), bioSpb:bindText('bioSpb'),
+        miniCurrentBeat:bindText('miniCurrentBeat'), miniTargetBeat:bindText('miniTargetBeat'), miniHeartState:bindText('miniHeartState'), miniSignal:bindText('miniSignal'),
+        mathBpm:bindText('mathBpm'), mathSpb:bindText('mathSpb'), mathBeats:bindText('mathBeats'), mathSpb2:bindText('mathSpb2'), mathTotal:bindText('mathTotal'),
+        resultTitle:bindText('resultTitle'), resultTime:bindText('resultTime'), resultDesc:bindText('resultDesc'), resultBpm:bindText('resultBpm'), resultBeats:bindText('resultBeats'), resultSpb:bindText('resultSpb'), resultState:bindText('resultState'), resultNote:bindText('resultNote')
+      };
+
+      STAGES.forEach((s,i)=>{
+        const li=document.createElement('li');
+        li.className='boot-item';
+        li.dataset.key=s.key;
+        li.innerHTML=`<span style="display:flex;align-items:center;gap:10px"><span class="dot"></span>${s.short}</span><span>${String(i).padStart(2,'0')}</span>`;
+        els.bootList.appendChild(li);
+      });
+      PROCESS_STEPS.forEach((s)=>{
+        const div=document.createElement('div');
+        div.className='step';
+        div.dataset.until=s.until;
+        div.textContent=s.label;
+        els.stepStrip.appendChild(div);
+      });
+
+      function clamp(v,min,max){ return Math.min(max,Math.max(min,v)); }
+      function fmt(n, d=2){ return Number(n).toFixed(d); }
+      function calc(){
+        state.bpm = clamp(Number(state.bpm)||72,40,180);
+        state.targetBeats = clamp(Number(state.targetBeats)||23,20,30);
+        state.secondsPerBeat = 60 / state.bpm;
+        state.totalTime = state.targetBeats * state.secondsPerBeat;
+      }
+      function stageFromProgress(progress){
+        if(progress <= 0) return STAGES[0];
+        if(progress < 8) return STAGES[1];
+        if(progress < 32) return STAGES[2];
+        if(progress < 52) return STAGES[3];
+        if(progress < 72) return STAGES[4];
+        if(progress < 94) return STAGES[5];
+        if(progress < 100) return STAGES[6];
+        return STAGES[7];
+      }
+      function updateUI(){
+        calc();
+        const resultTime = fmt(state.totalTime,2) + ' s';
+        const spb = fmt(state.secondsPerBeat,4);
+        const stage = stageFromProgress(state.progress);
+        state.bootStage = stage.key;
+
+        ui.heroTime.textContent = resultTime;
+        ui.heroBeats.textContent = state.targetBeats;
+        ui.heroSpeed.textContent = state.playbackSpeed + '×';
+        ui.heroState.textContent = state.completed ? 'COMPLETO' : state.running && !state.paused ? 'EN EJECUCIÓN' : state.paused ? 'PAUSADO' : 'EN ESPERA';
+        ui.heroSub.textContent = stage.title;
+
+        ui.teleBpm.textContent = state.bpm;
+        ui.teleBeat.textContent = `${state.currentBeat} / ${state.targetBeats}`;
+        ui.teleTime.textContent = fmt(state.elapsed,2) + ' s';
+        ui.teleSpb.textContent = spb;
+        ui.teleBoot.textContent = Math.round(state.progress) + ' %';
+
+        ui.statMonitor.textContent = state.progress > 0 ? (state.completed ? 'LISTO' : 'ACTIVO') : 'APAGADO';
+        ui.statSensor.textContent = state.running || state.completed ? 'ACTIVO' : 'LISTO';
+        ui.statEcg.textContent = state.running || state.completed ? 'LIVE' : 'EN ESPERA';
+        ui.statResult.textContent = state.completed ? 'DISPONIBLE' : 'PENDIENTE';
+
+        ui.bioBpm.textContent = state.bpm;
+        ui.bioBeat.textContent = `${state.currentBeat} / ${state.targetBeats}`;
+        ui.bioSpb.textContent = spb + ' s';
+
+        ui.miniCurrentBeat.textContent = state.currentBeat;
+        ui.miniTargetBeat.textContent = state.targetBeats;
+        ui.miniHeartState.textContent = state.running ? 'Activo' : state.completed ? 'Estable' : 'Reposo';
+        ui.miniSignal.textContent = state.beatFlash > 0.18 ? 'Transmitiendo' : state.running ? 'Preparada' : 'Inactiva';
+
+        ui.mathBpm.textContent = `${state.bpm} BPM`;
+        ui.mathSpb.textContent = `${spb} s / pulsación`;
+        ui.mathBeats.textContent = state.targetBeats;
+        ui.mathSpb2.textContent = spb;
+        ui.mathTotal.textContent = resultTime;
+
+        ui.resultTime.textContent = resultTime;
+        ui.resultBpm.textContent = state.bpm;
+        ui.resultBeats.textContent = state.targetBeats;
+        ui.resultSpb.textContent = spb;
+        ui.resultState.textContent = state.completed ? 'Listo' : state.running ? 'Ejecutándose' : 'Pendiente';
+        ui.resultTitle.textContent = state.completed ? 'Medición completada' : state.running ? 'Medición en progreso' : 'Medición en espera';
+        ui.resultDesc.textContent = state.completed ? 'Tiempo experimental estimado del encendido de la estación de trabajo.' : 'Resultado experimental estimado del tiempo de encendido.';
+        ui.resultNote.textContent = 'El valor mostrado es una estimación experimental basada en la frecuencia cardíaca y el número de pulsaciones objetivo.';
+
+        els.progressBar.style.width = state.progress + '%';
+        els.bootStageTitle.textContent = stage.title;
+        els.ecgCaption.textContent = state.running ? 'LIVE' : state.completed ? 'ESTABLE' : 'ESPERA';
+        els.livePill.classList.toggle('live', state.running && !state.completed);
+        els.bioLive.classList.toggle('live', state.running && !state.completed);
+        els.livePill.classList.toggle('ready', state.completed);
+        els.bioLive.classList.toggle('stable', state.completed);
+        els.livePill.textContent = state.completed ? 'READY' : state.running ? 'LIVE' : 'IDLE';
+        els.bioLive.textContent = state.completed ? 'ESTABLE' : state.running ? 'LIVE' : 'ESPERA';
+
+        [...els.bootList.children].forEach((li, idx)=>{
+          const stageObj = STAGES[idx];
+          li.classList.toggle('done', state.progress >= stageObj.progress && (state.progress > stageObj.progress || state.completed || stage.key === stageObj.key));
+          li.classList.toggle('active', stage.key === stageObj.key);
+        });
+        [...els.stepStrip.children].forEach((step, i)=>{
+          const until = Number(step.dataset.until);
+          const normalized = state.totalTime ? clamp(state.elapsed / state.totalTime, 0, 1) : 0;
+          step.classList.toggle('done', normalized >= until);
+          const prevUntil = i === 0 ? 0 : Number(els.stepStrip.children[i-1].dataset.until);
+          step.classList.toggle('active', normalized >= prevUntil && normalized < until);
+        });
+
+        els.bpmRange.value = String(state.bpm);
+        els.bpmInput.value = String(state.bpm);
+        els.beatsInput.value = String(state.targetBeats);
+
+        const canStart = !state.running || state.completed;
+        els.startBtn.disabled = state.running && !state.completed;
+        els.pauseBtn.disabled = !state.running || state.paused || state.completed;
+        els.resumeBtn.disabled = !state.paused;
+      }
+
+      function triggerHeart(){
+        state.heartPulseTime = 0;
+        state.heartbeatPulse = 1;
+      }
+
+      function startExperiment(){
+        calc();
+        state.running = true;
+        state.paused = false;
+        state.completed = false;
+        state.currentBeat = 0;
+        state.elapsed = 0;
+        state.progress = 0;
+        state.nextBeatAt = state.secondsPerBeat;
+        state.lastTimestamp = 0;
+        state.signalParticles.length = 0;
+        updateUI();
+      }
+      function pauseExperiment(){ if(state.running && !state.completed){ state.paused = true; updateUI(); } }
+      function resumeExperiment(){ if(state.running && state.paused){ state.paused = false; updateUI(); } }
+      function resetExperiment(){
+        state.running = false;
+        state.paused = false;
+        state.completed = false;
+        state.currentBeat = 0;
+        state.elapsed = 0;
+        state.progress = 0;
+        state.nextBeatAt = state.secondsPerBeat;
+        state.beatFlash = 0;
+        state.signalPulse = 0;
+        state.heartPulseTime = -1;
+        state.signalParticles.length = 0;
+        updateUI();
+      }
+
+      // ECG
+      const ecg = {
+        canvas: els.ecg,
+        ctx: els.ecg.getContext('2d'),
+        samples: [],
+        beatEvents: [],
+        resize(){
+          const rect = this.canvas.getBoundingClientRect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          this.canvas.width = Math.round(rect.width * dpr);
+          this.canvas.height = Math.round(rect.height * dpr);
+          this.ctx.setTransform(dpr,0,0,dpr,0,0);
+          this.width = rect.width;
+          this.height = rect.height;
+        },
+        pushBeat(){
+          this.beatEvents.push(performance.now());
+        },
+        draw(){
+          const ctx = this.ctx;
+          const w = this.width, h = this.height;
+          if(!w || !h) return;
+          ctx.clearRect(0,0,w,h);
+          ctx.fillStyle = '#04090e';
+          ctx.fillRect(0,0,w,h);
+          // grid
+          ctx.strokeStyle = 'rgba(88,229,158,.08)';
+          ctx.lineWidth = 1;
+          for(let x=0;x<w;x+=20){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+          for(let y=0;y<h;y+=20){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+          ctx.strokeStyle = 'rgba(88,229,158,.14)';
+          for(let x=0;x<w;x+=100){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+          for(let y=0;y<h;y+=100){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+
+          const now = performance.now();
+          const speedFactor = 1.2;
+          this.beatEvents = this.beatEvents.filter(t => now - t < 5000);
+          const baseline = h * .58;
+          const points = [];
+          for(let x=0; x<w; x+=4){
+            const age = (w - x) / w * 5000 / speedFactor;
+            let y = baseline;
+            for(const beatAt of this.beatEvents){
+              const dt = age - (now - beatAt);
+              y += ecgWave(dt);
+            }
+            points.push([x,y]);
+          }
+          ctx.beginPath();
+          ctx.lineWidth = 2.1;
+          ctx.strokeStyle = '#43ffad';
+          points.forEach(([x,y],i)=> i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(67,255,173,.28)';
+          ctx.lineWidth = 5.4;
+          ctx.stroke();
+
+          function ecgWave(dt){
+            // dt around 0 means current beat event arrives at right edge.
+            if(dt < -300 || dt > 900) return 0;
+            const g = (mu,sigma,amp)=> amp*Math.exp(-0.5*((dt-mu)/sigma)**2);
+            return (
+              g(100,20,-4) +    // P
+              g(200,8,6) +      // Q
+              g(215,6,-38) +    // R peak upward due canvas coordinates? use negative to go up
+              g(232,10,12) +    // S
+              g(360,34,-10)     // T
+            );
+          }
+        }
+      };
+
+      // Anatomical 3D heart monitor. Rebuilt independently from the old flat SVG.
+      const heart3d = (()=>{
+        const canvas = els.heartCanvas;
+        const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+        renderer.setClearColor(0x000000, 0);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(34, 1, .1, 20);
+        camera.position.set(0, .05, 5.4);
+        camera.lookAt(0, -.12, 0);
+        const hemi = new THREE.HemisphereLight(0xffd4d8, 0x251019, 1.15); scene.add(hemi);
+        const key = new THREE.DirectionalLight(0xffc2bd, 2.05); key.position.set(-2.6,3.2,4.2); scene.add(key);
+        const fill = new THREE.DirectionalLight(0x8aa8c7, .72); fill.position.set(3,-.6,2.4); scene.add(fill);
+        const rim = new THREE.PointLight(0xff536b, 1.2, 7, 2); rim.position.set(1.8,1.3,-2.1); scene.add(rim);
+
+        const heartGroup = new THREE.Group();
+        heartGroup.rotation.set(-.04,-.24,.09);
+        heartGroup.position.set(0,-.12,0);
+        scene.add(heartGroup);
+
+        const myocardium = new THREE.MeshPhysicalMaterial({
+          color:0x8e1d2d, roughness:.56, metalness:.02, clearcoat:.18, clearcoatRoughness:.48
+        });
+        const myocardiumLight = new THREE.MeshPhysicalMaterial({
+          color:0xb82a3c, roughness:.5, metalness:.02, clearcoat:.2, clearcoatRoughness:.42
+        });
+        const atriumMat = new THREE.MeshStandardMaterial({color:0x7a1828, roughness:.62, metalness:.01});
+        const arteryMat = new THREE.MeshStandardMaterial({color:0xb72d3e, roughness:.45, metalness:.02});
+        const veinMat = new THREE.MeshStandardMaterial({color:0x315776, roughness:.5, metalness:.04});
+
+        function organicVentricle(scale, pos, rotation, material, skew=0){
+          const geo = new THREE.SphereGeometry(1, 40, 32);
+          const a = geo.attributes.position;
+          for(let i=0;i<a.count;i++){
+            let x=a.getX(i), y=a.getY(i), z=a.getZ(i);
+            const yn=(y+1)*.5;
+            // narrow the lower pole to form the anatomical apex instead of a symmetric lobe
+            const taper=.48 + .52*Math.pow(yn,.72);
+            x *= taper;
+            z *= .82 + .18*yn;
+            x += skew*(1-yn)*.22;
+            y -= .10*(1-yn)*(1-yn);
+            a.setXYZ(i,x,y,z);
+          }
+          geo.computeVertexNormals();
+          const m=new THREE.Mesh(geo,material);
+          m.scale.copy(scale); m.position.copy(pos); m.rotation.set(rotation.x,rotation.y,rotation.z);
+          m.castShadow=true; m.receiveShadow=true; heartGroup.add(m); return m;
+        }
+
+        const lv = organicVentricle(new THREE.Vector3(.84,1.28,.72), new THREE.Vector3(.18,-.38,.06), new THREE.Euler(.04,-.10,-.18), myocardiumLight,-.12);
+        const rv = organicVentricle(new THREE.Vector3(.68,1.08,.64), new THREE.Vector3(-.42,-.22,.14), new THREE.Euler(.02,.14,.18), myocardium,.10);
+        const apex = organicVentricle(new THREE.Vector3(.46,.72,.48), new THREE.Vector3(.08,-1.24,.02), new THREE.Euler(.05,0,-.08), myocardiumLight,-.08);
+
+        function ellipsoid(sx,sy,sz,x,y,z,mat,rx=0,ry=0,rz=0){
+          const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),mat);
+          m.scale.set(sx,sy,sz); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); heartGroup.add(m); return m;
+        }
+        // atria sit asymmetrically above the ventricles
+        ellipsoid(.47,.42,.46,-.46,.68,.04,atriumMat,.08,.1,.12);
+        ellipsoid(.42,.38,.42,.38,.73,-.02,atriumMat,-.02,-.1,-.12);
+        // coronary groove adds recognizable separation without outlining a heart icon
+        const grooveMat=new THREE.MeshBasicMaterial({color:0x4e0e19,transparent:true,opacity:.42});
+        const groove=new THREE.Mesh(new THREE.TorusGeometry(.62,.022,10,64,Math.PI*1.28),grooveMat);
+        groove.rotation.set(1.38,.18,.32); groove.position.set(-.03,.12,.65); heartGroup.add(groove);
+
+        function tube(points,radius,material,segments=48){
+          const curve=new THREE.CatmullRomCurve3(points);
+          const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,radius,12,false),material);
+          heartGroup.add(mesh); return mesh;
+        }
+        // Aortic root and arch
+        tube([
+          new THREE.Vector3(.22,.62,.02), new THREE.Vector3(.29,1.02,.02),
+          new THREE.Vector3(.25,1.48,-.02), new THREE.Vector3(.02,1.72,-.08),
+          new THREE.Vector3(-.26,1.68,-.08)
+        ],.115,arteryMat,64);
+        // visible aortic branches
+        tube([new THREE.Vector3(.02,1.67,-.08),new THREE.Vector3(.00,2.0,-.10)],.052,arteryMat,24);
+        tube([new THREE.Vector3(-.15,1.7,-.08),new THREE.Vector3(-.25,1.98,-.12)],.048,arteryMat,24);
+        // pulmonary artery
+        tube([
+          new THREE.Vector3(-.28,.72,.20),new THREE.Vector3(-.35,1.08,.28),
+          new THREE.Vector3(-.16,1.30,.34),new THREE.Vector3(.28,1.30,.34),
+          new THREE.Vector3(.62,1.18,.30)
+        ],.095,arteryMat,52);
+        // superior and inferior vena cava in controlled blue
+        tube([new THREE.Vector3(-.60,.66,-.12),new THREE.Vector3(-.72,1.08,-.13),new THREE.Vector3(-.70,1.68,-.13)],.085,veinMat,42);
+        tube([new THREE.Vector3(-.58,.55,-.10),new THREE.Vector3(-.62,.20,-.12),new THREE.Vector3(-.58,-.25,-.12)],.072,veinMat,32);
+        // pulmonary veins suggested posterior-laterally
+        tube([new THREE.Vector3(.42,.74,-.20),new THREE.Vector3(.72,.82,-.28)],.05,veinMat,20);
+        tube([new THREE.Vector3(.40,.58,-.22),new THREE.Vector3(.74,.55,-.30)],.047,veinMat,20);
+
+        function pulseScale(t){
+          if(t < 0) return 1;
+          if(t < .16) return 1 + (1.055-1)*(t/.16);
+          if(t < .32) return 1.055 + (1.025-1.055)*((t-.16)/.16);
+          if(t < .48) return 1.025 + (1.045-1.025)*((t-.32)/.16);
+          if(t < .72) return 1.045 + (1-1.045)*((t-.48)/.24);
+          return 1;
+        }
+        function resize(){
+          const r=canvas.getBoundingClientRect();
+          if(!r.width || !r.height) return;
+          renderer.setSize(r.width,r.height,false);
+          camera.aspect=r.width/r.height; camera.updateProjectionMatrix();
+        }
+        function render(dt){
+          const s=pulseScale(state.heartPulseTime);
+          heartGroup.scale.setScalar(s);
+          heartGroup.rotation.y += dt*.075;
+          heartGroup.rotation.x = -.04 + Math.sin(performance.now()/2600)*.016;
+          renderer.render(scene,camera);
+        }
+        resize();
+        window.addEventListener('resize',resize);
+        return {render,resize};
+      })();
+
+      // 3D Scene with Three.js
+      const scene3d = (()=>{
+        const canvas = document.getElementById('webgl');
+        const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x0b1218, 15, 34);
+        const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 50);
+        const target = new THREE.Vector3(-0.05, 1.45, -0.65);
+        const camState = {yaw:-0.50, pitch:0.115, dist:6.45, drag:false, lx:0, ly:0};
+        function updateCamera(){
+          const pitch = clamp(camState.pitch, -0.12, 0.42);
+          const yaw = clamp(camState.yaw, -1.18, 0.16);
+          const d = clamp(camState.dist, 5.7, 7.6);
+          camera.position.set(
+            target.x + Math.sin(yaw)*Math.cos(pitch)*d,
+            target.y + Math.sin(pitch)*d,
+            target.z + Math.cos(yaw)*Math.cos(pitch)*d
+          );
+          camera.lookAt(target);
+        }
+        function resetView(){ camState.yaw=-0.50; camState.pitch=0.115; camState.dist=6.45; updateCamera(); }
+        resetView();
+
+        const root = new THREE.Group();
+        scene.add(root);
+
+        const room = new THREE.Group();
+        root.add(room);
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), new THREE.MeshStandardMaterial({color:0x18232c, roughness:.9, metalness:.08}));
+        floor.rotation.x = -Math.PI/2;
+        floor.receiveShadow = true;
+        room.add(floor);
+        const floorGrid = new THREE.GridHelper(18, 36, 0x38566a, 0x263744);
+        floorGrid.position.y = 0.006;
+        floorGrid.material.transparent = true;
+        floorGrid.material.opacity = 0.12;
+        room.add(floorGrid);
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 8), new THREE.MeshStandardMaterial({color:0x17242e, roughness:.9, metalness:.05}));
+        backWall.position.set(0,4,-5.3); backWall.receiveShadow=true; room.add(backWall);
+        const sideWall = new THREE.Mesh(new THREE.PlaneGeometry(10,8), new THREE.MeshStandardMaterial({color:0x121d25, roughness:.93, metalness:.04}));
+        sideWall.position.set(-7.4,4,-0.3); sideWall.rotation.y=Math.PI/2; room.add(sideWall);
+
+        // Background panels
+        const panelMat = new THREE.MeshStandardMaterial({color:0x10202b, roughness:.72, metalness:.15, emissive:0x0d1a24, emissiveIntensity:.18});
+        const techPanel = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 0.08), panelMat);
+        techPanel.position.set(3.2,2.9,-5.18); room.add(techPanel);
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.6,.08,.5), new THREE.MeshStandardMaterial({color:0x1a2833, roughness:.68, metalness:.18}));
+        shelf.position.set(-2.8,2.3,-4.8); room.add(shelf);
+        const shelfObj = new THREE.Mesh(new THREE.BoxGeometry(.28,.5,.28), new THREE.MeshStandardMaterial({color:0x324756, roughness:.5, metalness:.25}));
+        shelfObj.position.set(-3.25,2.58,-4.77); room.add(shelfObj);
+        const lampArm = new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1.1,14), new THREE.MeshStandardMaterial({color:0x3d4d58, roughness:.35, metalness:.6}));
+        lampArm.position.set(4.4,2.05,-3.55); lampArm.rotation.z = -0.72; room.add(lampArm);
+        const lampHead = new THREE.Mesh(new THREE.SphereGeometry(.18, 18, 18), new THREE.MeshStandardMaterial({color:0x2f3d46, roughness:.28, metalness:.6, emissive:0x506978, emissiveIntensity:.16}));
+        lampHead.position.set(4.82,2.41,-3.55); room.add(lampHead);
+
+        // Lights — rebuilt for a dark-but-legible cinematic scene
+        const ambient = new THREE.AmbientLight(0x6f8fa8, 0.52); scene.add(ambient);
+        const hemi = new THREE.HemisphereLight(0x7e9fb5, 0x24303a, 0.72); scene.add(hemi);
+
+        const characterKey = new THREE.SpotLight(0xfff0dc, 2.15, 18, Math.PI/5.8, 0.58, 1.25);
+        characterKey.position.set(-2.1, 5.4, 2.7);
+        characterKey.target.position.set(-2.2, 1.6, -0.5);
+        characterKey.castShadow = true;
+        characterKey.shadow.mapSize.set(1024,1024);
+        characterKey.shadow.bias = -0.0006;
+        characterKey.shadow.normalBias = 0.025;
+        scene.add(characterKey); scene.add(characterKey.target);
+
+        const workstationKey = new THREE.SpotLight(0xbad9ef, 1.75, 17, Math.PI/4.2, 0.68, 1.2);
+        workstationKey.position.set(2.9, 5.0, 1.4);
+        workstationKey.target.position.set(1.5, 1.0, -1.7);
+        workstationKey.castShadow = true;
+        workstationKey.shadow.mapSize.set(1024,1024);
+        workstationKey.shadow.bias = -0.0006;
+        workstationKey.shadow.normalBias = 0.02;
+        scene.add(workstationKey); scene.add(workstationKey.target);
+
+        const fill = new THREE.PointLight(0x7897ad, 0.72, 16, 1.6);
+        fill.position.set(-4.0, 2.6, 2.2); scene.add(fill);
+
+        const rim = new THREE.SpotLight(0x6bb7e7, 1.15, 16, Math.PI/4.8, 0.72, 1.4);
+        rim.position.set(-4.8, 3.8, -4.2);
+        rim.target.position.set(-2.2, 1.55, -0.45);
+        scene.add(rim); scene.add(rim.target);
+
+        const practicalWarm = new THREE.PointLight(0xffc790, 0.52, 11, 1.7);
+        practicalWarm.position.set(4.45, 2.55, -3.1); scene.add(practicalWarm);
+
+        // Rectangular screen bounce is approximated with a broad spot plus two soft points.
+        const monitorLight = new THREE.SpotLight(0x5bdcff, 0.18, 10, Math.PI/3.2, 0.78, 1.15);
+        monitorLight.position.set(1.45, 2.0, -1.15);
+        monitorLight.target.position.set(-0.8, 1.55, -0.25);
+        scene.add(monitorLight); scene.add(monitorLight.target);
+        const monitorBounceA = new THREE.PointLight(0x55d5ff, 0.06, 5.5, 1.55);
+        monitorBounceA.position.set(0.65, 1.75, -0.95); scene.add(monitorBounceA);
+        const monitorBounceB = new THREE.PointLight(0x4cc9ff, 0.04, 4.0, 1.55);
+        monitorBounceB.position.set(0.8, 1.35, -0.65); scene.add(monitorBounceB);
+
+        const sensorLight = new THREE.PointLight(0xff4e65, 0.08, 2.2, 2); scene.add(sensorLight);
+        // Materials
+        const skin = new THREE.MeshStandardMaterial({color:0xe8bca4, roughness:.62, metalness:.01});
+        const shirt = new THREE.MeshStandardMaterial({color:0x38566c, roughness:.78, metalness:.02});
+        const shirtLight = new THREE.MeshStandardMaterial({color:0x3b5a71, roughness:.77, metalness:.02, emissive:0x102b3a, emissiveIntensity:.10});
+        const pants = new THREE.MeshStandardMaterial({color:0x26323d, roughness:.84, metalness:.02});
+        const shoes = new THREE.MeshStandardMaterial({color:0x2a3036, roughness:.66, metalness:.06});
+        const hair = new THREE.MeshStandardMaterial({color:0x302a28, roughness:.7, metalness:.02});
+        const deskMat = new THREE.MeshStandardMaterial({color:0x765c46, roughness:.8, metalness:.06});
+        const metal = new THREE.MeshStandardMaterial({color:0x8da0af, roughness:.35, metalness:.78});
+        const plasticDark = new THREE.MeshStandardMaterial({color:0x29323a, roughness:.68, metalness:.08});
+        const plasticLight = new THREE.MeshStandardMaterial({color:0x3a4650, roughness:.52, metalness:.2});
+        const screenDark = new THREE.MeshStandardMaterial({color:0x02060a, roughness:.14, metalness:.05});
+        const rubber = new THREE.MeshStandardMaterial({color:0x242a30, roughness:.88, metalness:.03});
+
+        // Desk
+        const desk = new THREE.Group(); root.add(desk); desk.position.set(1.6,0,-1.8);
+        const desktop = new THREE.Mesh(new THREE.BoxGeometry(3.8, .14, 1.55), deskMat); desktop.position.set(0,1.18,0); desktop.castShadow=true; desktop.receiveShadow=true; desk.add(desktop);
+        const legGeo = new THREE.BoxGeometry(.12,1.18,.12);
+        [[-1.74,.59,.62],[1.74,.59,.62],[-1.74,.59,-.62],[1.74,.59,-.62]].forEach(([x,y,z])=>{ const m=new THREE.Mesh(legGeo, metal); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; desk.add(m); });
+        const support = new THREE.Mesh(new THREE.BoxGeometry(3.5,.08,.12), metal); support.position.set(0,0.48,.56); desk.add(support);
+
+        // Tower
+        const tower = new THREE.Group(); desk.add(tower); tower.position.set(1.25,.56,.28);
+        const towerBody = new THREE.Mesh(new THREE.BoxGeometry(.6,1.03,.88), plasticDark); towerBody.castShadow=true; towerBody.receiveShadow=true; tower.add(towerBody);
+        const towerFront = new THREE.Mesh(new THREE.BoxGeometry(.56,.96,.02), plasticLight); towerFront.position.set(0,0,.45); tower.add(towerFront);
+        const towerButton = new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.02,18), metal); towerButton.rotation.x=Math.PI/2; towerButton.position.set(0.15,0.35,.46); tower.add(towerButton);
+        const towerLed = new THREE.Mesh(new THREE.SphereGeometry(.022,16,16), new THREE.MeshStandardMaterial({color:0x3f6177, emissive:0x224455, emissiveIntensity:.2})); towerLed.position.set(0.02,0.35,.46); tower.add(towerLed);
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.01), new THREE.MeshStandardMaterial({color:0x0f1419, roughness:.85})); vent.position.set(0,-0.16,.46); tower.add(vent);
+        for(let i=0;i<5;i++){ const line = new THREE.Mesh(new THREE.BoxGeometry(.36,.008,.01), new THREE.MeshStandardMaterial({color:0x2d3842, roughness:.8})); line.position.set(0,-0.23 + i*0.03,.465); tower.add(line); }
+
+        // Monitor and screen
+        const monitor = new THREE.Group(); desk.add(monitor); monitor.position.set(-0.16,2.25,-0.08);
+        const monBack = new THREE.Mesh(new THREE.BoxGeometry(1.72,1.04,.08), plasticLight); monBack.castShadow=true; monBack.receiveShadow=true; monitor.add(monBack);
+        const monBezel = new THREE.Mesh(new THREE.BoxGeometry(1.66,.98,.03), plasticDark); monBezel.position.z=0.028; monBezel.castShadow=true; monitor.add(monBezel);
+        const screenCanvas = document.createElement('canvas'); screenCanvas.width = 1024; screenCanvas.height = 640;
+        const screenCtx = screenCanvas.getContext('2d');
+        const screenTexture = new THREE.CanvasTexture(screenCanvas); screenTexture.colorSpace = THREE.SRGBColorSpace;
+        const screenMat = new THREE.MeshBasicMaterial({map:screenTexture, toneMapped:false});
+        const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.52,.85), screenMat); screenMesh.position.z = 0.048; monitor.add(screenMesh);
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.56,.89), new THREE.MeshPhysicalMaterial({color:0xffffff, transparent:true, opacity:.06, roughness:.08, metalness:0, transmission:0, clearcoat:1, clearcoatRoughness:.1})); glass.position.z=0.051; monitor.add(glass);
+        const monNeck = new THREE.Mesh(new THREE.BoxGeometry(.16,.48,.1), metal); monNeck.position.set(0,-.75,-.01); monNeck.castShadow=true; monitor.add(monNeck);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,.04,24), metal); base.position.set(0,-1.02,0.08); base.castShadow=true; base.receiveShadow=true; monitor.add(base);
+        const camDot = new THREE.Mesh(new THREE.SphereGeometry(.014,12,12), plasticLight); camDot.position.set(0,.47,.042); monitor.add(camDot);
+        const monLed = new THREE.Mesh(new THREE.SphereGeometry(.018,12,12), new THREE.MeshStandardMaterial({color:0x365568, emissive:0x173346, emissiveIntensity:.18})); monLed.position.set(.68,-.47,.042); monitor.add(monLed);
+
+        // Keyboard
+        const keyboard = new THREE.Group(); desk.add(keyboard); keyboard.position.set(-0.28,1.26,.42); keyboard.rotation.x = -0.15;
+        const kbBase = new THREE.Mesh(new THREE.BoxGeometry(1.28,.05,.48), plasticDark); kbBase.castShadow=true; kbBase.receiveShadow=true; keyboard.add(kbBase);
+        const keyGeo = new THREE.BoxGeometry(.09,.03,.08);
+        const keyMat = new THREE.MeshStandardMaterial({color:0x1b242d, roughness:.82, metalness:.03});
+        const keyRows = [10,10,9,7];
+        keyRows.forEach((count, row)=>{
+          for(let i=0;i<count;i++){
+            const key = new THREE.Mesh(keyGeo, keyMat);
+            key.position.set(-0.5 + i*0.11 + (row===2 ? .05 : row===3 ? .17 : 0), .04, -0.15 + row*0.1);
+            key.castShadow=true; keyboard.add(key);
+          }
+        });
+        const space = new THREE.Mesh(new THREE.BoxGeometry(.56,.03,.08), keyMat); space.position.set(0,.04,.16); keyboard.add(space);
+        // Mouse
+        const mouse = new THREE.Group(); desk.add(mouse); mouse.position.set(.84,1.31,.38); mouse.rotation.y = -0.1;
+        const mouseBody = new THREE.Mesh(new THREE.SphereGeometry(.13, 20, 18), plasticDark); mouseBody.scale.set(1.05,.62,1.45); mouseBody.castShadow=true; mouse.add(mouseBody);
+        const mouseSplit = new THREE.Mesh(new THREE.BoxGeometry(.01,.09,.22), plasticLight); mouseSplit.position.set(0,.02,0); mouse.add(mouseSplit);
+        const mouseWheel = new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.05,16), rubber); mouseWheel.rotation.x = Math.PI/2; mouseWheel.position.set(0,.04,-.02); mouse.add(mouseWheel);
+
+        // Human — rebuilt as a connected hierarchical rig instead of independent floating meshes.
+        const human = new THREE.Group();
+        root.add(human);
+        human.position.set(-.55,0,-.34);
+        human.rotation.y = 1.92; // body faces the workstation, not the viewer
+
+        function capsuleMesh(totalLength, radius, material, radial=18){
+          const bodyLen=Math.max(.02,totalLength-2*radius);
+          const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(radius,bodyLen,8,radial),material);
+          mesh.position.y=-totalLength/2;
+          mesh.castShadow=true; mesh.receiveShadow=true;
+          return mesh;
+        }
+        function addMesh(parent,mesh){ parent.add(mesh); return mesh; }
+        function roundedJoint(radius,material,scale=new THREE.Vector3(1,1,1)){
+          const m=new THREE.Mesh(new THREE.SphereGeometry(radius,20,18),material);
+          m.scale.copy(scale); m.castShadow=true; m.receiveShadow=true; return m;
+        }
+        function makeHand(material, side=1){
+          const hand=new THREE.Group();
+          const palm=new THREE.Mesh(new THREE.SphereGeometry(.085,20,18),material);
+          palm.scale.set(.82,.48,1.04); palm.position.set(0,-.055,.015); palm.castShadow=true; hand.add(palm);
+          const fingerLen=[.115,.128,.12,.098];
+          for(let i=0;i<4;i++){
+            const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.012,Math.max(.03,fingerLen[i]-.024),5,9),material);
+            finger.position.set((i-1.5)*.027,-.145,.04-i*.004);
+            finger.rotation.z=(i-1.5)*.025;
+            finger.castShadow=true; hand.add(finger);
+          }
+          const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.014,.065,5,9),material);
+          thumb.position.set(side*.078,-.055,.03); thumb.rotation.z=-side*.82; thumb.rotation.x=.22; thumb.castShadow=true; hand.add(thumb);
+          return hand;
+        }
+        function makeShoe(side=1){
+          const g=new THREE.Group();
+          const sole=new THREE.Mesh(new THREE.BoxGeometry(.24,.055,.48),rubber);
+          sole.position.set(0,.028,.10); sole.castShadow=true; sole.receiveShadow=true; g.add(sole);
+          const upper=new THREE.Mesh(new THREE.SphereGeometry(.19,24,18),shoes);
+          upper.scale.set(.72,.48,1.22); upper.position.set(0,.11,.11); upper.castShadow=true; g.add(upper);
+          const toe=new THREE.Mesh(new THREE.SphereGeometry(.15,22,16),shoes);
+          toe.scale.set(.78,.42,1.04); toe.position.set(0,.085,.31); toe.castShadow=true; g.add(toe);
+          const heel=new THREE.Mesh(new THREE.BoxGeometry(.19,.16,.16),shoes);
+          heel.position.set(0,.105,-.12); heel.castShadow=true; g.add(heel);
+          g.rotation.y=side*.04;
+          return g;
+        }
+
+        // Pelvis establishes the lower-body parent, so both legs inherit body motion.
+        const pelvisGroup=new THREE.Group(); pelvisGroup.position.set(0,1.18,0); human.add(pelvisGroup);
+        const pelvis=roundedJoint(.32,pants,new THREE.Vector3(1.15,.68,.82)); pelvis.position.y=.03; pelvisGroup.add(pelvis);
+        const hipBridge=new THREE.Mesh(new THREE.CapsuleGeometry(.21,.18,8,20),pants); hipBridge.rotation.z=Math.PI/2; hipBridge.scale.z=.78; hipBridge.position.y=.02; hipBridge.castShadow=true; pelvisGroup.add(hipBridge);
+
+        // Torso uses a lathed anatomical profile: broad shoulders, chest and narrower waist.
+        const torsoGroup=new THREE.Group(); torsoGroup.position.set(0,1.83,0); human.add(torsoGroup);
+        const torsoProfile=[
+          new THREE.Vector2(.28,-.55), new THREE.Vector2(.32,-.38), new THREE.Vector2(.38,-.15),
+          new THREE.Vector2(.43,.14), new THREE.Vector2(.47,.36), new THREE.Vector2(.36,.49), new THREE.Vector2(.18,.56)
+        ];
+        const torsoGeo=new THREE.LatheGeometry(torsoProfile,36);
+        const torso=new THREE.Mesh(torsoGeo,shirtLight); torso.scale.z=.70; torso.castShadow=true; torso.receiveShadow=true; torsoGroup.add(torso);
+        const collar=new THREE.Mesh(new THREE.TorusGeometry(.13,.025,10,28),shirt); collar.rotation.x=Math.PI/2; collar.position.y=.535; collar.scale.z=.72; torsoGroup.add(collar);
+
+        // Neck and head are children of the torso.
+        const neckGroup=new THREE.Group(); neckGroup.position.set(0,.55,.005); torsoGroup.add(neckGroup);
+        const neck=addMesh(neckGroup,capsuleMesh(.24,.085,skin)); neck.position.y=.01;
+        const head=new THREE.Group(); head.position.set(0,.31,.015); neckGroup.add(head);
+        head.rotation.y=.06;
+        const skull=new THREE.Mesh(new THREE.SphereGeometry(1,32,28),skin); skull.scale.set(.225,.275,.22); skull.position.y=.07; skull.castShadow=true; head.add(skull);
+        const cheekL=roundedJoint(.095,skin,new THREE.Vector3(.68,.82,.72)); cheekL.position.set(-.105,-.035,.125); head.add(cheekL);
+        const cheekR=roundedJoint(.095,skin,new THREE.Vector3(.68,.82,.72)); cheekR.position.set(.105,-.035,.125); head.add(cheekR);
+        const jaw=new THREE.Mesh(new THREE.SphereGeometry(1,26,22),skin); jaw.scale.set(.17,.15,.17); jaw.position.set(0,-.15,.04); jaw.castShadow=true; head.add(jaw);
+        const chin=roundedJoint(.075,skin,new THREE.Vector3(.82,.62,.86)); chin.position.set(0,-.25,.075); head.add(chin);
+        const nose=new THREE.Mesh(new THREE.ConeGeometry(.045,.15,16),skin); nose.rotation.x=Math.PI/2; nose.position.set(0,-.025,.245); head.add(nose);
+        const earL=roundedJoint(.048,skin,new THREE.Vector3(.55,1.08,.42)); earL.position.set(-.225,.015,.01); head.add(earL);
+        const earR=roundedJoint(.048,skin,new THREE.Vector3(.55,1.08,.42)); earR.position.set(.225,.015,.01); head.add(earR);
+        const eyeMat=new THREE.MeshStandardMaterial({color:0x302a2a,roughness:.7});
+        [-1,1].forEach(side=>{ const e=roundedJoint(.016,eyeMat,new THREE.Vector3(1,.52,.45)); e.position.set(side*.075,.02,.218); head.add(e); });
+        // Hair is several connected masses with a visible hairline, not one black helmet.
+        const hairBack=roundedJoint(.22,hair,new THREE.Vector3(1.02,.88,.92)); hairBack.position.set(0,.13,-.035); head.add(hairBack);
+        const hairTop=roundedJoint(.17,hair,new THREE.Vector3(1.12,.72,.95)); hairTop.position.set(-.02,.265,.005); head.add(hairTop);
+        const hairLeft=roundedJoint(.12,hair,new THREE.Vector3(.72,1.0,.66)); hairLeft.position.set(-.17,.12,.035); head.add(hairLeft);
+        const hairRight=roundedJoint(.11,hair,new THREE.Vector3(.68,.95,.62)); hairRight.position.set(.17,.12,.025); head.add(hairRight);
+        const fringe=roundedJoint(.105,hair,new THREE.Vector3(1.25,.55,.62)); fringe.position.set(-.045,.19,.15); fringe.rotation.z=-.18; head.add(fringe);
+
+        // Left arm: sensor arm flexed across the torso. Every joint is nested under its parent.
+        const leftShoulder=new THREE.Group(); leftShoulder.position.set(-.40,.31,0); leftShoulder.rotation.z=-.18; torsoGroup.add(leftShoulder);
+        const leftSleeve=roundedJoint(.145,shirt,new THREE.Vector3(.95,.90,.82)); leftSleeve.position.set(-.015,-.025,0); leftShoulder.add(leftSleeve);
+        const leftUpperArm=new THREE.Group(); leftUpperArm.position.set(-.015,-.02,0); leftUpperArm.rotation.set(.10,0,-.30); leftShoulder.add(leftUpperArm);
+        const leftUpperArmMesh=capsuleMesh(.48,.095,shirt); leftUpperArmMesh.position.y=-.25; leftUpperArm.add(leftUpperArmMesh);
+        const leftElbow=new THREE.Group(); leftElbow.position.set(0,-.46,0); leftUpperArm.add(leftElbow);
+        const leftElbowMesh=roundedJoint(.088,skin,new THREE.Vector3(1,.9,1)); leftElbowMesh.position.y=-.02; leftElbow.add(leftElbowMesh);
+        const leftForeArm=new THREE.Group(); leftForeArm.position.set(0,-.035,0); leftForeArm.rotation.set(-.08,.05,1.34); leftElbow.add(leftForeArm);
+        const leftForeArmMesh=capsuleMesh(.44,.078,skin); leftForeArmMesh.position.y=-.22; leftForeArm.add(leftForeArmMesh);
+        const leftWrist=new THREE.Group(); leftWrist.position.set(0,-.405,0); leftForeArm.add(leftWrist);
+        const leftWristMesh=capsuleMesh(.12,.054,skin); leftWristMesh.position.y=-.06; leftWrist.add(leftWristMesh);
+        const leftHand=new THREE.Group(); leftHand.position.set(0,-.095,0); leftWrist.add(leftHand);
+        const leftHandMesh=makeHand(skin,-1); leftHandMesh.rotation.z=.16; leftHand.add(leftHandMesh);
+
+        // Sensor is physically attached to the wrist hierarchy.
+        const sensor=new THREE.Group(); sensor.position.set(0,-.035,.062); sensor.rotation.x=Math.PI/2; leftWrist.add(sensor);
+        const sensorBandMat=new THREE.MeshStandardMaterial({color:0x667783,roughness:.44,metalness:.45});
+        const sensorBand=new THREE.Mesh(new THREE.TorusGeometry(.058,.012,12,28),sensorBandMat); sensor.add(sensorBand);
+        const sensorCore=new THREE.Mesh(new THREE.CylinderGeometry(.031,.031,.025,20),new THREE.MeshStandardMaterial({color:0x2f3d48,roughness:.32,metalness:.52})); sensorCore.rotation.x=Math.PI/2; sensorCore.position.z=.018; sensor.add(sensorCore);
+        const sensorLed=new THREE.Mesh(new THREE.SphereGeometry(.017,14,12),new THREE.MeshStandardMaterial({color:0xff7b8d,emissive:0x7d121f,emissiveIntensity:.4})); sensorLed.position.set(0,0,.035); sensor.add(sensorLed);
+        const sensorHalo=new THREE.Mesh(new THREE.RingGeometry(.068,.084,32),new THREE.MeshBasicMaterial({color:0xff5b72,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false})); sensorHalo.position.z=.045; sensor.add(sensorHalo);
+
+        // Right arm reaches toward the keyboard in one continuous shoulder→hand chain.
+        const rightShoulder=new THREE.Group(); rightShoulder.position.set(.40,.30,-.01); rightShoulder.rotation.z=.12; torsoGroup.add(rightShoulder);
+        const rightSleeve=roundedJoint(.145,shirt,new THREE.Vector3(.95,.90,.82)); rightSleeve.position.set(.015,-.02,0); rightShoulder.add(rightSleeve);
+        const rightUpperArm=new THREE.Group(); rightUpperArm.position.set(.015,-.02,0); rightUpperArm.rotation.set(-.72,-.04,.12); rightShoulder.add(rightUpperArm);
+        const rightUpperArmMesh=capsuleMesh(.56,.095,shirt); rightUpperArmMesh.position.y=-.28; rightUpperArm.add(rightUpperArmMesh);
+        const rightElbow=new THREE.Group(); rightElbow.position.set(0,-.53,0); rightUpperArm.add(rightElbow);
+        const rightElbowMesh=roundedJoint(.088,skin,new THREE.Vector3(1,.9,1)); rightElbowMesh.position.y=-.02; rightElbow.add(rightElbowMesh);
+        const rightForeArm=new THREE.Group(); rightForeArm.position.set(0,-.035,0); rightForeArm.rotation.set(-.46,.02,.10); rightElbow.add(rightForeArm);
+        const rightForeArmMesh=capsuleMesh(.58,.078,skin); rightForeArmMesh.position.y=-.29; rightForeArm.add(rightForeArmMesh);
+        const rightWrist=new THREE.Group(); rightWrist.position.set(0,-.545,0); rightForeArm.add(rightWrist);
+        const rightWristMesh=capsuleMesh(.12,.054,skin); rightWristMesh.position.y=-.06; rightWrist.add(rightWristMesh);
+        const rightHand=new THREE.Group(); rightHand.position.set(0,-.095,.015); rightWrist.add(rightHand);
+        const rightHandMesh=makeHand(skin,1); rightHandMesh.rotation.set(-.20,0,-.08); rightHand.add(rightHandMesh);
+
+        // Legs are hierarchical children of the pelvis, with slightly different stances.
+        function buildLeg(side, x, forward, hipRotZ){
+          const hip=new THREE.Group(); hip.position.set(x,-.11,forward); hip.rotation.set(side===1?.04:-.02,0,hipRotZ); pelvisGroup.add(hip);
+          const thighMesh=capsuleMesh(.57,.115,pants); thighMesh.position.y=-.285; hip.add(thighMesh);
+          const knee=new THREE.Group(); knee.position.set(0,-.54,0); hip.add(knee);
+          const kneeMesh=roundedJoint(.105,pants,new THREE.Vector3(.92,.82,.92)); kneeMesh.position.y=-.015; knee.add(kneeMesh);
+          const shin=new THREE.Group(); shin.position.set(0,-.035,0); shin.rotation.z=-hipRotZ*.42; knee.add(shin);
+          const shinMesh=capsuleMesh(.48,.092,pants); shinMesh.position.y=-.24; shin.add(shinMesh);
+          const ankle=new THREE.Group(); ankle.position.set(0,-.44,0); shin.add(ankle);
+          const ankleMesh=capsuleMesh(.14,.062,pants); ankleMesh.position.y=-.07; ankle.add(ankleMesh);
+          const foot=new THREE.Group(); foot.position.set(0,-.055,.02); ankle.add(foot);
+          const shoe=makeShoe(side); shoe.position.y=0; foot.add(shoe);
+          return {hip,knee,shin,ankle,foot,shoe};
+        }
+        const leftLeg=buildLeg(-1,-.18,-.055,-.045);
+        const rightLeg=buildLeg(1,.18,.085,.065);
+
+        // Signal path starts at the actual sensor world position every frame.
+        let signalCurve=new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-1,1,0),new THREE.Vector3(-.3,1.6,0),new THREE.Vector3(.6,1.7,-.5),new THREE.Vector3(1.3,1.8,-1.2)
+        ]);
+        const signalSamples=73;
+        const signalPositions=new Float32Array(signalSamples*3);
+        const signalGeometry=new THREE.BufferGeometry();
+        signalGeometry.setAttribute('position',new THREE.BufferAttribute(signalPositions,3));
+        const signalLine=new THREE.Line(
+          signalGeometry,
+          new THREE.LineBasicMaterial({color:0xff6a7f,transparent:true,opacity:.18,depthWrite:false})
+        );
+        root.add(signalLine);
+        const _sensorWorld=new THREE.Vector3(), _screenWorld=new THREE.Vector3();
+        function updateSignalCurve(){
+          const start=sensor.getWorldPosition(_sensorWorld);
+          const end=screenMesh.getWorldPosition(_screenWorld);
+          const mid1=start.clone().lerp(end,.34).add(new THREE.Vector3(0,.28,.20));
+          const mid2=start.clone().lerp(end,.70).add(new THREE.Vector3(0,.18,.10));
+          signalCurve=new THREE.CatmullRomCurve3([start.clone(),mid1,mid2,end.clone()]);
+          const pts=signalCurve.getPoints(signalSamples-1);
+          for(let i=0;i<signalSamples;i++){
+            signalPositions[i*3]=pts[i].x; signalPositions[i*3+1]=pts[i].y; signalPositions[i*3+2]=pts[i].z;
+          }
+          signalGeometry.attributes.position.needsUpdate=true;
+          signalGeometry.computeBoundingSphere();
+        }
+
+        function makePulseParticle(){
+          const m = new THREE.Mesh(new THREE.SphereGeometry(.03, 16, 16), new THREE.MeshBasicMaterial({color:0xff8da0, transparent:true, opacity:1}));
+          m.visible = false; root.add(m); return m;
+        }
+        const pulseParticles = Array.from({length:8}, makePulseParticle);
+
+        // subtle shadows feet/contact
+        const shadowMat = new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.28, depthWrite:false});
+        const humanShadow = new THREE.Mesh(new THREE.CircleGeometry(.82, 36), shadowMat); humanShadow.rotation.x = -Math.PI/2; humanShadow.position.set(-.55,.01,-.34); root.add(humanShadow);
+        const deskShadow = new THREE.Mesh(new THREE.CircleGeometry(1.75, 42), new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.24, depthWrite:false})); deskShadow.rotation.x = -Math.PI/2; deskShadow.position.set(1.55,.01,-1.78); root.add(deskShadow);
+        const footContactL = new THREE.PointLight(0x7ea4bc, 0.12, 1.4, 2); footContactL.position.set(-.70,.24,-.18); scene.add(footContactL);
+        const footContactR = new THREE.PointLight(0x7ea4bc, 0.10, 1.4, 2); footContactR.position.set(-.38,.24,-.26); scene.add(footContactR);
+
+        function drawBootTexture(){
+          const ctx = screenCtx; const w = screenCanvas.width, h = screenCanvas.height;
+          const stage = stageFromProgress(state.progress);
+          ctx.clearRect(0,0,w,h);
+          // screen background
+          const g = ctx.createLinearGradient(0,0,0,h);
+          const glow = clamp(state.progress/100,0,1);
+          g.addColorStop(0, `rgba(${Math.round(12+20*glow)},${Math.round(23+42*glow)},${Math.round(32+55*glow)},1)`);
+          g.addColorStop(1, `rgba(${Math.round(2+7*glow)},${Math.round(7+15*glow)},${Math.round(12+35*glow)},1)`);
+          ctx.fillStyle = g;
+          ctx.fillRect(0,0,w,h);
+          if(state.progress <= 0){
+            ctx.fillStyle = 'rgba(155,190,210,.035)';
+            ctx.fillRect(0,0,w,h);
+            ctx.fillStyle = 'rgba(255,255,255,.045)';
+            ctx.fillRect(70,80,w-140,3);
+          }else{
+            ctx.font = '700 28px SFMono-Regular, Consolas, monospace';
+            ctx.fillStyle = '#9feaff';
+            ctx.fillText('NOVA RESEARCH OS · BOOT SEQUENCE', 60, 72);
+            const stages = [
+              ['POWER ON', state.progress > 2],
+              ['CPU ........ PASS', state.progress > 12],
+              ['MEMORY ....... PASS', state.progress > 18],
+              ['STORAGE ...... PASS', state.progress > 24],
+              ['DEVICE ENUMERATION', state.progress > 38],
+              ['BOOT DEVICE FOUND', state.progress > 46],
+              ['LOADING KERNEL', state.progress > 58],
+              ['INITIALIZING SERVICES', state.progress > 78],
+              ['SESSION READY', state.progress > 96],
+            ];
+            ctx.font = '600 24px SFMono-Regular, Consolas, monospace';
+            stages.forEach((row,i)=>{
+              const y = 132 + i*42;
+              ctx.fillStyle = row[1] ? '#f2fbff' : 'rgba(130,158,180,.34)';
+              ctx.fillText(row[0], 80, y);
+              ctx.fillStyle = row[1] ? '#58e59e' : 'rgba(130,158,180,.22)';
+              ctx.fillText(row[1] ? 'OK' : '--', w-150, y);
+            });
+            ctx.fillStyle = '#8bb7d4';
+            ctx.fillText(`STAGE: ${stage.title.toUpperCase()}`, 80, h-110);
+            ctx.fillStyle = 'rgba(255,255,255,.08)';
+            ctx.fillRect(80, h-80, w-160, 16);
+            const bw = (w-160) * clamp(state.progress/100,0,1);
+            const bg = ctx.createLinearGradient(80,0,w-80,0);
+            bg.addColorStop(0,'#52d6ff'); bg.addColorStop(.55,'#2d8fff'); bg.addColorStop(1,'#58e59e');
+            ctx.fillStyle = bg; ctx.fillRect(80,h-80,bw,16);
+            ctx.font = '700 22px SFMono-Regular, Consolas, monospace';
+            ctx.fillStyle = '#eaf7ff';
+            ctx.fillText(`${Math.round(state.progress)}%`, w-150, h-105);
+            if(state.progress >= 100){
+              // desktop
+              ctx.fillStyle='rgba(255,255,255,.06)'; ctx.fillRect(42,42,w-84,h-84);
+              ctx.fillStyle='rgba(5,20,35,.7)'; ctx.fillRect(42,h-116,w-84,74);
+              ctx.fillStyle='#dff5ff'; ctx.font='700 30px Inter, Segoe UI, sans-serif';
+              ctx.fillText('NOVA RESEARCH OS', 70, 92);
+              const cards=[['CPU','READY'],['MEM','READY'],['STORAGE','READY'],['NETWORK','ONLINE']];
+              cards.forEach((c,i)=>{
+                const x=90 + (i%2)*290, y=160 + Math.floor(i/2)*100;
+                ctx.fillStyle='rgba(100,217,255,.08)'; ctx.fillRect(x,y,220,70);
+                ctx.strokeStyle='rgba(100,217,255,.16)'; ctx.strokeRect(x,y,220,70);
+                ctx.fillStyle='#7fbcd8'; ctx.font='700 18px SFMono-Regular, Consolas, monospace'; ctx.fillText(c[0], x+16, y+26);
+                ctx.fillStyle='#ecfbff'; ctx.font='700 24px SFMono-Regular, Consolas, monospace'; ctx.fillText(c[1], x+16, y+56);
+              });
+              ctx.fillStyle='rgba(88,229,158,.15)'; ctx.fillRect(w-280,150,190,54);
+              ctx.fillStyle='#c6f8dc'; ctx.font='700 22px SFMono-Regular, Consolas, monospace'; ctx.fillText('SYSTEM READY', w-255,185);
+            }
+          }
+          screenTexture.needsUpdate = true;
+        }
+
+        function resize(){
+          const rect = canvas.getBoundingClientRect();
+          renderer.setSize(rect.width, rect.height, false);
+          camera.aspect = rect.width / rect.height;
+          camera.updateProjectionMatrix();
+        }
+
+        const pointer = {active:false};
+        function clientPos(e){ return e.touches ? e.touches[0] : e; }
+        const interactiveArea = document.getElementById('sceneWrap');
+        interactiveArea.addEventListener('pointerdown', e=>{ camState.drag=true; camState.lx=e.clientX; camState.ly=e.clientY; });
+        window.addEventListener('pointermove', e=>{ if(!camState.drag) return; const dx=e.clientX-camState.lx, dy=e.clientY-camState.ly; camState.lx=e.clientX; camState.ly=e.clientY; camState.yaw -= dx*0.0045; camState.pitch -= dy*0.0035; updateCamera(); });
+        window.addEventListener('pointerup', ()=> camState.drag=false);
+        interactiveArea.addEventListener('wheel', e=>{ e.preventDefault(); camState.dist += e.deltaY * 0.0038; updateCamera(); }, {passive:false});
+        document.getElementById('resetViewBtn').addEventListener('click', resetView);
+
+        function triggerSignal(){
+          state.signalPulse = 1;
+          const p = pulseParticles.find(m=>!m.visible) || pulseParticles[0];
+          p.visible = true; p.userData.t = 0;
+        }
+        function render(delta){
+          // hierarchy-aware micro animation: children stay physically connected to their parent joints.
+          state.breathing += delta;
+          const breathe=Math.sin(state.breathing*1.9)*.012 + (state.running?Math.sin(state.breathing*.75)*.004:0);
+          torso.scale.set(1,1+breathe,.70);
+          head.rotation.x=.012 + Math.sin(state.breathing*1.35)*.016;
+          human.position.x=-.55 + Math.sin(state.breathing*.9)*.009;
+          human.rotation.z=Math.sin(state.breathing*.9)*.009;
+          pelvisGroup.rotation.z=-human.rotation.z*.35;
+          leftShoulder.rotation.x=Math.sin(state.breathing*1.05)*.012;
+          rightShoulder.rotation.x=Math.sin(state.breathing*1.2+.5)*.010;
+          leftUpperArm.rotation.x=.10 + Math.sin(state.breathing)*.008;
+          rightUpperArm.rotation.x=-.72 + Math.sin(state.breathing*1.15)*.009;
+          updateSignalCurve();
+
+          const bootGlow = clamp(state.progress/100,0,1);
+          // Base lighting stays readable at 0%; screen bounce grows with boot progress.
+          monitorLight.intensity = 0.12 + bootGlow * 3.25;
+          monitorBounceA.intensity = 0.05 + bootGlow * 1.15;
+          monitorBounceB.intensity = 0.03 + bootGlow * 0.72;
+          monLed.material.emissiveIntensity = 0.18 + bootGlow*2.4;
+          towerLed.material.emissiveIntensity = 0.16 + bootGlow*1.9;
+          towerLed.material.color.setHex(bootGlow > 0.02 ? 0x65e4a6 : 0x526b7c);
+          sensorLight.position.copy(sensor.getWorldPosition(new THREE.Vector3()));
+          sensorLight.intensity = 0.06 + state.beatFlash*1.65;
+          sensorLed.material.emissiveIntensity = 0.36 + state.beatFlash*2.2;
+          sensorHalo.material.opacity = state.beatFlash * 0.65;
+          sensorHalo.scale.setScalar(1 + state.beatFlash * 0.75);
+          signalLine.material.opacity = 0.12 + state.beatFlash * 0.48;
+
+          pulseParticles.forEach(p=>{
+            if(!p.visible) return;
+            p.userData.t += delta * (0.8 + state.playbackSpeed*1.5);
+            const t = p.userData.t;
+            if(t >= 1){ p.visible=false; return; }
+            p.position.copy(signalCurve.getPoint(t));
+            p.material.opacity = 1 - t;
+            p.scale.setScalar(1 + t*0.7);
+          });
+
+          drawBootTexture();
+          renderer.render(scene, camera);
+        }
+
+        resize();
+        window.addEventListener('resize', resize);
+
+        return { render, resize, triggerSignal, resetView };
+      })();
+
+      function registerHeartbeat(){
+        if(state.currentBeat >= state.targetBeats) return;
+        state.currentBeat += 1;
+        state.beatFlash = 1;
+        state.heartbeatPulse = 1;
+        triggerHeart();
+        ecg.pushBeat();
+        scene3d.triggerSignal();
+        state.signalParticles.push(performance.now());
+        if(state.currentBeat >= state.targetBeats){
+          state.completed = true;
+          state.running = false;
+          state.paused = false;
+          state.elapsed = state.totalTime;
+          state.progress = 100;
+        }
+      }
+
+      function tick(ts){
+        if(!state.lastTimestamp) state.lastTimestamp = ts;
+        let dt = (ts - state.lastTimestamp) / 1000;
+        state.lastTimestamp = ts;
+        if(document.hidden) dt = 0;
+        const visualDt = dt * state.playbackSpeed;
+
+        if(state.running && !state.paused && !state.completed){
+          state.elapsed += visualDt;
+          // use visual beat timing while preserving math for result
+          while(state.elapsed >= state.nextBeatAt && state.currentBeat < state.targetBeats){
+            registerHeartbeat();
+            state.nextBeatAt += state.secondsPerBeat;
+          }
+          state.progress = clamp((state.elapsed / state.totalTime) * 100, 0, 100);
+          if(state.elapsed >= state.totalTime || state.currentBeat >= state.targetBeats){
+            state.completed = true;
+            state.running = false;
+            state.paused = false;
+            state.elapsed = state.totalTime;
+            state.currentBeat = state.targetBeats;
+            state.progress = 100;
+          }
+        }
+        state.beatFlash = Math.max(0, state.beatFlash - dt * 2.5);
+        if(state.heartPulseTime >= 0){ state.heartPulseTime += dt; if(state.heartPulseTime > .74) state.heartPulseTime = -1; }
+        state.signalPulse = Math.max(0, state.signalPulse - dt * 1.5);
+        updateUI();
+        scene3d.render(dt);
+        heart3d.render(dt);
+        ecg.draw();
+        requestAnimationFrame(tick);
+      }
+
+      // control bindings
+      function setBpm(v){ state.bpm = clamp(Number(v)||72,40,180); calc(); if(!state.running) resetExperiment(); else updateUI(); }
+      function setBeats(v){ state.targetBeats = clamp(Number(v)||23,20,30); calc(); if(!state.running) resetExperiment(); else updateUI(); }
+      els.bpmRange.addEventListener('input', e=>{ state.bpm = e.target.value; calc(); updateUI(); if(!state.running) resetExperiment(); });
+      els.bpmInput.addEventListener('change', e=>{ setBpm(e.target.value); });
+      els.beatsInput.addEventListener('change', e=>{ setBeats(e.target.value); });
+      els.speedBtns.forEach(btn=> btn.addEventListener('click', ()=>{
+        state.playbackSpeed = Number(btn.dataset.speed);
+        els.speedBtns.forEach(b=>b.classList.toggle('active', b===btn));
+        updateUI();
+      }));
+      els.startBtn.addEventListener('click', startExperiment);
+      els.pauseBtn.addEventListener('click', pauseExperiment);
+      els.resumeBtn.addEventListener('click', resumeExperiment);
+      els.resetBtn.addEventListener('click', ()=>{ calc(); resetExperiment(); });
+      els.sampleBtn.addEventListener('click', ()=>{
+        state.bpm = 72; state.targetBeats = 23; state.playbackSpeed = 1;
+        els.speedBtns.forEach(b=>b.classList.toggle('active', b.dataset.speed==='1'));
+        calc(); resetExperiment(); updateUI();
+      });
+
+      // init
+      calc();
+      ecg.resize();
+      window.addEventListener('resize', ()=> ecg.resize());
+      resetExperiment();
+      updateUI();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
